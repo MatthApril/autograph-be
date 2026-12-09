@@ -23,4 +23,92 @@ model users {
   createdAt DateTime  @default(now())
   updatedAt DateTime?
   deletedAt DateTime?
+
+  notes      Note[]
+  // folders       Folder[]
+  inkStrokes InkStroke[]
+  // deviceTokens  DeviceToken[]
 }
+
+// model Folder {
+//   id        String    @id @db.Uuid                    // made on the phone
+//   userId    Int       @map("user_id")
+//   name      String
+//   color     String    @default("indigo")             // a palette name, not a hex value
+//   icon      String    @default("folder")
+//   sortOrder Int       @default(0) @map("sort_order")
+
+//   createdAt DateTime  @map("created_at")             // phone clock
+//   updatedAt DateTime  @map("updated_at")             // phone clock: when the user last edited it
+//   deletedAt DateTime? @map("deleted_at")             // not null = deleted (a tombstone)
+//   syncedAt  DateTime  @default(now()) @updatedAt @map("synced_at")  // server clock
+
+//   user  users  @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+//   notes Note[]
+
+//   @@index([userId, syncedAt])
+//   @@map("folders")
+// }
+
+model Note {
+  id         String    @id @db.Uuid
+  userId     Int       @map("user_id")
+  // folderId    String?   @db.Uuid @map("folder_id")
+  title      String    @default("")
+  content    Json      @default("{\"v\":1,\"blocks\":[]}")
+  plainText  String    @default("") @map("plain_text")
+  hasInk     Boolean   @default(false) @map("has_ink")
+  hasImage   Boolean   @default(false) @map("has_image")
+  isFavorite Boolean   @default(false) @map("is_favorite")
+  pinnedAt   DateTime? @map("pinned_at")
+
+  createdAt DateTime  @map("created_at")
+  updatedAt DateTime  @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  syncedAt  DateTime  @default(now()) @updatedAt @map("synced_at")
+
+  user       users       @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  // folder      Folder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  inkStrokes InkStroke[]
+
+  @@index([userId, syncedAt])
+  // @@index([userId, folderId])
+  @@map("notes")
+}
+
+model InkStroke {
+  id     String @id @db.Uuid
+  noteId String @map("note_id") @db.Uuid
+  userId Int    @map("user_id")
+  tool   String @default("pen")
+  color  String
+  width  Float
+  points Json
+  zIndex Int    @default(0) @map("z_index")
+
+  createdAt DateTime  @map("created_at")
+  updatedAt DateTime  @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  syncedAt  DateTime  @default(now()) @updatedAt @map("synced_at")
+
+  note Note  @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user users @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@index([userId, syncedAt])
+  @@map("ink_strokes")
+}
+
+// model DeviceToken {
+//   id         Int      @id @default(autoincrement())
+//   userId     Int      @map("user_id")
+//   token      String   @unique
+//   platform   String   @default("android")
+//   createdAt  DateTime @default(now()) @map("created_at")
+//   lastSeenAt DateTime @default(now()) @updatedAt @map("last_seen_at")
+
+//   user users @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+
+//   @@index([userId])
+//   @@map("device_tokens")
+// }
