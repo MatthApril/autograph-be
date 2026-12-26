@@ -24,7 +24,7 @@ const validateFolderName = (name) => {
   }
   if (trimmed.length > 30) {
     throw new AppError(
-      30,
+      400,
       "VALIDATION_ERROR",
       "Folder name must be 30 characters or fewer.",
     );
