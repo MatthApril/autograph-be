@@ -69,11 +69,11 @@ const toRejectEntry = (item, error) => ({
 		error instanceof AppError ? error.message : "Failed to sync this item.",
 });
 
-const pushFolder = async (userId, item) => {
+const pushFolder = async (db, userId, item) => {
 	const id = assertUuid(item?.id, "id");
 	const name = typeof item?.name === "string" ? item.name.trim() : "";
-	if (!name) {
-		throw new AppError(400, "VALIDATION_ERROR", "Folder name is required.");
+	if (!name || name.length > 30) {
+		throw new AppError(400, "VALIDATION_ERROR", "Folder name must contain 1–30 characters.");
 	}
 	const color =
 		typeof item?.color === "string" && item.color.trim()
@@ -88,7 +88,7 @@ const pushFolder = async (userId, item) => {
 	const updatedAt = requireDate(item?.updated_at, "updated_at");
 	const deletedAt = parseOptionalDate(item?.deleted_at, "deleted_at") ?? null;
 
-	const existing = await prisma.folder.findUnique({ where: { id } });
+	const existing = await db.folder.findUnique({ where: { id } });
 	if (existing) {
 		if (existing.userId !== userId) {
 			throw new AppError(
@@ -100,14 +100,17 @@ const pushFolder = async (userId, item) => {
 		if (!isNewer(updatedAt, existing.updatedAt)) {
 			return { status: "skipped", id, updated_at: updatedAt.toISOString() };
 		}
-		await prisma.folder.update({
-			where: { id },
+		await db.folder.update({
+			where: { id, userId },
 			data: { name, color, icon, sortOrder, updatedAt, deletedAt },
 		});
+        if (deletedAt) await db.note.updateMany({
+            where: { userId, folderId: id }, data: { folderId: null, syncedAt: new Date() },
+        });
 		return { status: "accepted", id, updated_at: updatedAt.toISOString() };
 	}
 
-	await prisma.folder.create({
+	await db.folder.create({
 		data: {
 			id,
 			userId,
@@ -123,7 +126,7 @@ const pushFolder = async (userId, item) => {
 	return { status: "accepted", id, updated_at: updatedAt.toISOString() };
 };
 
-const pushNote = async (userId, item) => {
+const pushNote = async (db, userId, item) => {
 	const id = assertUuid(item?.id, "id");
 	const createdAt = requireDate(item?.created_at, "created_at");
 	const updatedAt = requireDate(item?.updated_at, "updated_at");
@@ -133,15 +136,15 @@ const pushNote = async (userId, item) => {
 	let folderId = null;
 	if (item?.folder_id !== undefined && item?.folder_id !== null) {
 		const validFolderId = assertUuid(item.folder_id, "folder_id");
-		// Do not filter deletedAt: null so tombstoned folders still satisfy the FK
-		const folder = await prisma.folder.findFirst({
+		// A note cannot remain attached to a deleted folder.
+		const folder = await db.folder.findFirst({
 			where: { id: validFolderId, userId },
-			select: { id: true },
+			select: { id: true, deletedAt: true },
 		});
 		if (!folder) {
 			throw new AppError(404, "FOLDER_NOT_FOUND", "Folder not found.");
 		}
-		folderId = validFolderId;
+		folderId = folder.deletedAt ? null : validFolderId;
 	}
 
 	const title = typeof item?.title === "string" ? item.title : "";
@@ -156,7 +159,7 @@ const pushNote = async (userId, item) => {
 	const hasImage = Boolean(item?.has_image);
 	const isFavorite = Boolean(item?.is_favorite);
 
-	const existing = await prisma.note.findUnique({ where: { id } });
+	const existing = await db.note.findUnique({ where: { id } });
 	if (existing) {
 		if (existing.userId !== userId) {
 			throw new AppError(
@@ -168,8 +171,8 @@ const pushNote = async (userId, item) => {
 		if (!isNewer(updatedAt, existing.updatedAt)) {
 			return { status: "skipped", id, updated_at: updatedAt.toISOString() };
 		}
-		await prisma.note.update({
-			where: { id },
+		await db.note.update({
+			where: { id, userId },
 			data: {
 				folderId,
 				title,
@@ -186,7 +189,7 @@ const pushNote = async (userId, item) => {
 		return { status: "accepted", id, updated_at: updatedAt.toISOString() };
 	}
 
-	await prisma.note.create({
+	await db.note.create({
 		data: {
 			id,
 			userId,
@@ -206,7 +209,7 @@ const pushNote = async (userId, item) => {
 	return { status: "accepted", id, updated_at: updatedAt.toISOString() };
 };
 
-const pushInkStroke = async (userId, item) => {
+const pushInkStroke = async (db, userId, item) => {
 	const id = assertUuid(item?.id, "id");
 	const noteId = assertUuid(item?.note_id, "note_id");
 	const createdAt = requireDate(item?.created_at, "created_at");
@@ -214,7 +217,7 @@ const pushInkStroke = async (userId, item) => {
 	const deletedAt = parseOptionalDate(item?.deleted_at, "deleted_at") ?? null;
 
 	// Do not filter deletedAt: null so tombstoned notes still satisfy the FK
-	const note = await prisma.note.findFirst({
+	const note = await db.note.findFirst({
 		where: { id: noteId, userId },
 		select: { id: true },
 	});
@@ -237,7 +240,7 @@ const pushInkStroke = async (userId, item) => {
 	const points = Array.isArray(item?.points) ? item.points : [];
 	const zIndex = Number.isInteger(item?.z_index) ? item.z_index : 0;
 
-	const existing = await prisma.inkStroke.findUnique({ where: { id } });
+	const existing = await db.inkStroke.findUnique({ where: { id } });
 	if (existing) {
 		if (existing.userId !== userId) {
 			throw new AppError(
@@ -249,14 +252,14 @@ const pushInkStroke = async (userId, item) => {
 		if (!isNewer(updatedAt, existing.updatedAt)) {
 			return { status: "skipped", id, updated_at: updatedAt.toISOString() };
 		}
-		await prisma.inkStroke.update({
-			where: { id },
+		await db.inkStroke.update({
+			where: { id, userId },
 			data: { noteId, tool, color, width, points, zIndex, updatedAt, deletedAt },
 		});
 		return { status: "accepted", id, updated_at: updatedAt.toISOString() };
 	}
 
-	await prisma.inkStroke.create({
+	await db.inkStroke.create({
 		data: {
 			id,
 			noteId,
@@ -285,7 +288,11 @@ const processBatch = async (userId, items, handler) => {
 
 	for (const item of items) {
 		try {
-			const res = await handler(userId, item);
+			const res = await prisma.$transaction(async (tx) => {
+                // Prevent concurrent sync pushes for this account from racing a version check.
+                await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::bigint)`;
+                return handler(tx, userId, item);
+            });
 			if (res.status === "accepted") {
 				accepted.push({ id: res.id, updated_at: res.updated_at });
 			} else {
@@ -331,34 +338,26 @@ const pushChanges = async (userId, payload = {}) => {
 	};
 };
 
-const pullChanges = async (userId, sinceRaw) => {
+const pullChanges = async (userId, sinceRaw) => prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId}::bigint)`;
 	const hasSince = typeof sinceRaw === "string" && sinceRaw.trim() !== "";
 	const sinceDate = hasSince ? parseOptionalDate(sinceRaw.trim(), "since") : null;
 	const serverTime = new Date();
 
-	const where = sinceDate
-		? { userId, syncedAt: { gt: sinceDate } }
-		: { userId };
+	// Inclusive overlap also covers equal-millisecond writes by ordinary CRUD routes.
+    const where = { userId, syncedAt: {
+        ...(sinceDate ? { gte: new Date(sinceDate.getTime() - 60_000) } : {}),
+        lte: serverTime,
+    } };
 
 	// Never filter deletedAt: null so tombstones propagate across devices
 	const [folders, notes, inkStrokes] = await Promise.all([
-		prisma.folder.findMany({ where, orderBy: { syncedAt: "asc" } }),
-		prisma.note.findMany({ where, orderBy: { syncedAt: "asc" } }),
-		prisma.inkStroke.findMany({ where, orderBy: { syncedAt: "asc" } }),
+		tx.folder.findMany({ where, orderBy: { syncedAt: "asc" } }),
+		tx.note.findMany({ where, orderBy: { syncedAt: "asc" } }),
+		tx.inkStroke.findMany({ where, orderBy: { syncedAt: "asc" } }),
 	]);
 
-	let maxSyncedAt = sinceDate ? sinceDate.getTime() : null;
-	for (const row of [...folders, ...notes, ...inkStrokes]) {
-		const ts = row.syncedAt.getTime();
-		if (maxSyncedAt === null || ts > maxSyncedAt) {
-			maxSyncedAt = ts;
-		}
-	}
-
-	const cursor =
-		maxSyncedAt !== null
-			? new Date(maxSyncedAt).toISOString()
-			: serverTime.toISOString();
+	const cursor = serverTime.toISOString();
 
 	return {
 		folders: folders.map(toFolderSyncDto),
@@ -366,7 +365,7 @@ const pullChanges = async (userId, sinceRaw) => {
 		ink_strokes: inkStrokes.map(toInkStrokeSyncDto),
 		cursor,
 	};
-};
+});
 
 module.exports = {
 	pushChanges,

@@ -11,7 +11,7 @@ const app = express();
 const port = process.env.APP_PORT || 3000;
 const prefix = process.env.APP_PREFIX || "/api";
 
-app.use(express.json());
+app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use(prefix, mainRouter.authRouter);
