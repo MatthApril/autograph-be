@@ -13,12 +13,13 @@ datasource db {
 }
 
 model users {
-  user_id   Int     @id @default(autoincrement())
-  name      String?
-  password  String?
-  email     String  @unique
-  googleSub String? @unique @map("google_sub")
-  picture   String?
+  user_id       Int     @id @default(autoincrement())
+  name          String?
+  password      String?
+  email         String  @unique
+  googleSub     String? @unique @map("google_sub")
+  picture       String?
+  refresh_token String? @map("refresh_token")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime?

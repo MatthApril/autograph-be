@@ -49,12 +49,13 @@ const publicUser = (user) => ({
 	name: user.name,
 	email: user.email,
 	picture: user.picture ?? null,
+	isNewUser: user.isNewUser ?? false,
 });
 
 const issueSession = (user) => ({
 	user: publicUser(user),
 	access_token: generateAccessToken(user),
-	refresh_token: generateRefreshToken(user),
+	refresh_token: user.refresh_token,
 });
 
 const login = async (req, res) => {
@@ -77,6 +78,8 @@ const login = async (req, res) => {
 			);
 		}
 
+		user.password = undefined; // Remove password from user object before sending response
+		console.log(user);
 		return sendSuccess(res, 200, "Login successful.", issueSession(user));
 	} catch (error) {
 		console.error("Error logging in:", error);
@@ -231,6 +234,16 @@ const verifyEmail = async (req, res) => {
 			},
 		});
 
+		const refresh_token = generateRefreshToken(user);
+		await prisma.users.update({
+			where: { user_id: user.user_id },
+			data: { refresh_token: refresh_token },
+		});
+
+		user.password = undefined; // Remove password from user object before sending response
+		user.refresh_token = refresh_token; // Add refresh token to user object for response
+		user.isNewUser = true; // Add isNewUser flag to user object for response
+
 		await redisClient.del(pendingKey(email));
 
 		return sendSuccess(
@@ -332,9 +345,17 @@ const signInWithGoogle = async (req, res) => {
 					email,
 					picture: picture ?? null,
 					googleSub: sub,
+					refresh_token: null,
 				},
 			});
 
+			const refresh_token = generateRefreshToken(user);
+			await prisma.users.update({
+				where: { user_id: user.user_id },
+				data: { refresh_token: refresh_token },
+			});
+
+			user.refresh_token = refresh_token; // Add refresh token to user object for response
 			isNewUser = true;
 		} else {
 			await prisma.users.update({
@@ -343,18 +364,15 @@ const signInWithGoogle = async (req, res) => {
 			});
 		}
 
-		return res.status(isNewUser ? 201 : 200).json({
-			message:
-				isNewUser ?
-					"Google registration successful"
-				:	"Google login successful",
-			data: {
-				id: user.user_id,
-				name: user.name,
-				email: user.email,
-				picture: user.picture,
-			},
-		});
+		user.password = undefined; // Remove password from user object before sending response
+		user.isNewUser = isNewUser; // Add isNewUser flag to user object for response
+		console.log(user);
+		return sendSuccess(
+			res,
+			isNewUser ? 201 : 200,
+			isNewUser ? "Google registration successful" : "Google login successful",
+			issueSession(user),
+		);
 	} catch (error) {
 		console.error("Google Auth Error:", error);
 
@@ -377,13 +395,22 @@ const refreshToken = async (req, res) => {
 			});
 		}
 
-		const decoded = jwt.verify(refresh_token, process.env.REFRESH_TOKEN_SECRET);
+		const user = await prisma.users.findUnique({
+			where: { refresh_token: refresh_token },
+		});
+
+		if (!user) {
+			return res.status(401).json({
+				status: 401,
+				message: "Invalid refresh token",
+			});
+		}
 
 		const newAccessToken = generateAccessToken({
-			user_id: decoded.user_id,
-			name: decoded.name,
-			email: decoded.email,
-			picture: decoded.picture,
+			user_id: user.user_id,
+			name: user.name,
+			email: user.email,
+			picture: user.picture,
 		});
 
 		return res.status(200).json({

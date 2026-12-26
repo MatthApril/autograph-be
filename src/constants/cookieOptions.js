@@ -11,7 +11,6 @@ const refreshCookieOptions = {
 	secure: true,
 	sameSite: "strict",
 	path: "/",
-	maxAge: 14 * 24 * 60 * 60 * 1000, // 14 hari
 };
 
 module.exports = {
