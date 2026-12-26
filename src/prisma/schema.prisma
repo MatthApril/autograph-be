@@ -19,7 +19,7 @@ model users {
   email         String  @unique
   googleSub     String? @unique @map("google_sub")
   picture       String?
-  refresh_token String? @map("refresh_token")
+  refresh_token String? @unique @map("refresh_token")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime?
