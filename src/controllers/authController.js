@@ -360,7 +360,7 @@ const signInWithGoogle = async (req, res) => {
 		} else {
 			await prisma.users.update({
 				where: { email: email },
-				data: { googleSub: sub },
+				data: { googleSub: sub, picture: picture ?? null },
 			});
 		}
 
