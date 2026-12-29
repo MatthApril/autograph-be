@@ -20,9 +20,6 @@ const generateRefreshToken = (user) => {
 			role_id: user.role_id,
 		},
 		process.env.REFRESH_TOKEN_SECRET,
-		{
-			expiresIn: "7d",
-		},
 	);
 };
 
