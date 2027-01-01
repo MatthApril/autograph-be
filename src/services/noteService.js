@@ -152,7 +152,11 @@ const createNote = async (userId, payload = {}) => {
 
 	if (existing) {
 		if (existing.userId !== userId) {
-			throw new AppError(409, "CONFLICT", "A note with this id already exists.");
+			throw new AppError(
+				409,
+				"CONFLICT",
+				"A note with this id already exists.",
+			);
 		}
 		throw new AppError(
 			409,
@@ -302,10 +306,55 @@ const softDeleteNote = async (userId, id) => {
 	};
 };
 
+const hardDeleteNote = async (userId, id) => {
+	const validId = assertUuid(id, "id");
+
+	const existing = await prisma.note.findFirst({
+		where: {
+			id: validId,
+			userId,
+		},
+		select: { id: true },
+	});
+
+	if (!existing) {
+		throw new AppError(404, "NOTE_NOT_FOUND", "Note not found.");
+	}
+
+	const deleted = await prisma.note.delete({
+		where: {
+			id: validId,
+			userId,
+		},
+		select: {
+			id: true,
+		},
+	});
+
+	return {
+		id: deleted.id,
+	};
+};
+
+const hardDeleteAllNotes = async (userId) => {
+	const deleted = await prisma.note.deleteMany({
+		where: {
+			userId,
+			deletedAt: {
+				not: null,
+			},
+		},
+	});
+
+	return deleted;
+};
+
 module.exports = {
 	listNotes,
 	getNoteById,
 	createNote,
 	updateNote,
 	softDeleteNote,
+	hardDeleteNote,
+	hardDeleteAllNotes,
 };

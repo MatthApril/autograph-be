@@ -38,10 +38,35 @@ const deleteNote = async (req, res) => {
 	return sendSuccess(res, 200, "Note deleted successfully.", result);
 };
 
+const hardDeleteAllNotes = async (req, res) => {
+	const result = await noteService.hardDeleteAllNotes(req.user.user_id);
+	return sendSuccess(
+		res,
+		200,
+		"All notes permanently deleted successfully.",
+		result,
+	);
+};
+
+const hardDeleteNote = async (req, res) => {
+	const result = await noteService.hardDeleteNote(
+		req.user.user_id,
+		req.params.id,
+	);
+	return sendSuccess(
+		res,
+		200,
+		"Note permanently deleted successfully.",
+		result,
+	);
+};
+
 module.exports = {
 	getNotes,
 	getNoteById,
 	createNote,
 	updateNote,
 	deleteNote,
+	hardDeleteNote,
+	hardDeleteAllNotes,
 };

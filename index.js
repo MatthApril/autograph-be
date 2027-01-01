@@ -19,6 +19,7 @@ app.use(prefix, mainRouter.profileRouter);
 app.use(prefix, mainRouter.noteRouter);
 app.use(prefix, mainRouter.folderRouter);
 app.use(prefix, mainRouter.syncRouter);
+app.use(prefix, mainRouter.agentRouter);
 
 app.get("/health", (req, res) => {
 	res.status(200).json({

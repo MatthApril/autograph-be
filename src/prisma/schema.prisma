@@ -25,10 +25,11 @@ model users {
   updatedAt DateTime?
   deletedAt DateTime?
 
-  notes      Note[]
-  folders    Folder[]
-  inkStrokes InkStroke[]
+  notes         Note[]
+  folders       Folder[]
+  inkStrokes    InkStroke[]
   // deviceTokens  DeviceToken[]
+  agentSessions AgentSession[]
 }
 
 model Folder {
@@ -98,6 +99,32 @@ model InkStroke {
   @@index([noteId])
   @@index([userId, syncedAt])
   @@map("ink_strokes")
+}
+
+model AgentSession {
+  sessionId String   @id @unique @map("session_id")
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  user          users          @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  agentMessages AgentMessage[]
+
+  @@index([userId])
+  @@map("agent_sessions")
+}
+
+model AgentMessage {
+  id        Int      @id @default(autoincrement())
+  sessionId String   @map("session_id")
+  role      String
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session AgentSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("agent_messages")
 }
 
 // model DeviceToken {
